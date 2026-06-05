@@ -1,0 +1,131 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  role          Role      @default(STREAMER)
+  streamer      Streamer?
+  accounts      Account[]
+  sessions      Session[]
+  createdAt     DateTime  @default(now())
+}
+
+model Streamer {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id])
+  username      String    @unique
+  displayName   String
+  profileImage  String?
+  banner        String?
+  overlayToken  String    @unique @default(cuid())
+  donations     Donation[]
+  alertSettings AlertSettings?
+  goals         DonationGoal[]
+}
+
+model Donation {
+  id          String        @id @default(cuid())
+  streamerId  String
+  streamer    Streamer      @relation(fields: [streamerId], references: [id])
+  donorName   String
+  amount      Float
+  currency    String        @default("INR")
+  message     String?
+  gateway     Gateway
+  paymentId   String        @unique
+  status      PaymentStatus @default(PENDING)
+  ttsPlayed   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+}
+
+model AlertSettings {
+  id              String   @id @default(cuid())
+  streamerId      String   @unique
+  streamer        Streamer @relation(fields: [streamerId], references: [id])
+  ttsEnabled      Boolean  @default(true)
+  ttsVoice        String   @default("en-US")
+  ttsMinAmount    Float    @default(0)
+  alertDuration   Int      @default(8)
+  volume          Float    @default(1.0)
+  blockedWords    String[]
+}
+
+model DonationGoal {
+  id            String   @id @default(cuid())
+  streamerId    String
+  streamer      Streamer @relation(fields: [streamerId], references: [id])
+  title         String
+  targetAmount  Float
+  currentAmount Float    @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+enum Role { 
+  STREAMER 
+  ADMIN 
+}
+
+enum Gateway { 
+  RAZORPAY 
+  STRIPE 
+  PAYPAL 
+}
+
+enum PaymentStatus { 
+  PENDING 
+  COMPLETED 
+  FAILED 
+  REFUNDED 
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
